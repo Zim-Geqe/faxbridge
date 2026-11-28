@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError, api, useApi } from '../api';
+import DeliveryPanel from '../components/DeliveryPanel';
 import { ErrorBox, Skeleton, StatusBadge, fmt } from '../components/ui';
 
 const TERMINAL = new Set(['DELIVERED', 'REJECTED', 'CANCELLED']);
@@ -210,53 +211,6 @@ function ApprovalPanel({ id, online, onDone }: { id: string; online: boolean; on
           </>
         )}
       </div>
-    </section>
-  );
-}
-
-function DeliveryPanel({ id, delivery, canRetry, online, onDone }: any) {
-  const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState<any>(null);
-  const [err, setErr] = useState('');
-  const act = async (what: 'retry' | 'cancel') => {
-    setBusy(true);
-    try { await api(`/documents/${id}/delivery/${what}`, { method: 'POST' }); onDone(); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Failed'); } finally { setBusy(false); }
-  };
-  const loadReceipt = async () => {
-    try { setReceipt(await api(`/documents/${id}/receipt`)); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Failed'); }
-  };
-  const nextIn = delivery.status === 'retry' ? fmt(delivery.nextAttemptAt) : '';
-  return (
-    <section className="card" aria-labelledby="del-h">
-      <h2 id="del-h">Delivery {delivery.simulated && <span className="badge tone-sim">Simulated</span>}</h2>
-      {delivery.simulated && <p className="muted small">Simulated delivery. No document was transmitted to any external party.</p>}
-      <p>Status: <strong>{delivery.status}</strong> · Attempts {delivery.attempts}/{delivery.maxAttempts}{nextIn && <> · Next attempt {nextIn}</>}</p>
-      {delivery.lastError && <p className="error">Last error: {delivery.lastError}</p>}
-      {delivery.attemptLog.length > 0 && (
-        <table className="table">
-          <caption className="sr-only">Delivery attempts</caption>
-          <thead><tr><th>#</th><th>Started</th><th>Outcome</th><th>Detail</th></tr></thead>
-          <tbody>{delivery.attemptLog.map((a: any) => <tr key={a.attempt}><td>{a.attempt}</td><td>{fmt(a.startedAt)}</td><td>{a.outcome ?? 'in progress'}</td><td>{a.error ?? ''}</td></tr>)}</tbody>
-        </table>
-      )}
-      {err && <p role="alert" className="error">{err}</p>}
-      <div className="actions">
-        {canRetry && <button className="btn btn-primary" disabled={busy || !online} onClick={() => act('retry')}>Retry delivery</button>}
-        {canRetry && <button className="btn btn-danger" disabled={busy || !online} onClick={() => act('cancel')}>Cancel</button>}
-        {delivery.status === 'delivered' && !receipt && <button className="btn" onClick={loadReceipt}>View receipt</button>}
-      </div>
-      {receipt && (
-        <pre className="receipt" aria-label="Delivery receipt">{[
-          receipt.simulated ? '*** SIMULATED DELIVERY RECEIPT ***' : '*** DELIVERY RECEIPT ***',
-          receipt.notice ?? '',
-          `Document:   ${receipt.filename}`,
-          `SHA-256:    ${receipt.sha256}`,
-          `Recipient:  ${receipt.recipientName} (${receipt.recipientAddress})`,
-          `Provider:   ${receipt.provider} ref ${receipt.providerRef}`,
-          `Attempts:   ${receipt.attempts}`,
-          `Delivered:  ${fmt(receipt.deliveredAt)}`,
-        ].filter(Boolean).join('\n')}</pre>
-      )}
     </section>
   );
 }

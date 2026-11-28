@@ -6,6 +6,7 @@
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "seed": "tsx src/seed.ts",
+    "receiver": "tsx src/receiver-main.ts",
     "test": "vitest --run",
     "typecheck": "tsc --noEmit"
   },
@@ -26,3 +27,4 @@
     "vitest": "^2.1.8"
   }
 }
+

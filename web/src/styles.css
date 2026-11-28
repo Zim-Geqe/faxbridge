@@ -81,3 +81,38 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; }
   .preview { height: 280px; }
   .head h1 { font-size: 1.25rem; }
 }
+
+/* Transmission report (fax confirmation sheet look) */
+.tr-sheet { background: #fff; color: #111; border: 1px solid #777; border-radius: 4px; padding: 1.25rem; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; max-width: 44rem; }
+.tr-title { margin: 0 0 .75rem; text-align: center; letter-spacing: .15em; border-bottom: 2px solid #111; padding-bottom: .5rem; }
+.tr-banner { margin: 0 0 .75rem; padding: .5rem .75rem; border: 1px solid #111; }
+.tr-banner-sim { border: 3px double #5b3a8c; color: #3d2563; font-weight: 600; }
+.tr-banner-sim strong { display: block; letter-spacing: .1em; }
+.tr-list { margin: 0; }
+.tr-row { display: grid; grid-template-columns: 1fr; gap: 0; padding: .35rem 0; border-bottom: 1px dashed #999; }
+.tr-row dt { font-size: .8rem; text-transform: uppercase; color: #444; }
+.tr-row dd { margin: 0; word-break: break-all; }
+.tr-foot { margin: .75rem 0 0; font-size: .8rem; color: #444; }
+@media (min-width: 600px) { .tr-row { grid-template-columns: 14rem 1fr; gap: .75rem; } }
+.verify-page { max-width: 48rem; margin: 0 auto; }
+.verify-result { border: 3px solid currentColor; border-radius: var(--radius); padding: 1rem; margin: 1rem 0; background: var(--card); }
+.verify-big { font-size: 1.4rem; font-weight: 700; margin: 0 0 .5rem; }
+.real-banner { background: var(--accent); color: var(--accent-ink); text-align: center; padding: .4rem 1rem; font-size: .9rem; }
+.countdown { font-weight: 600; display: flex; align-items: center; gap: .5rem; }
+.pulse { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); display: inline-block; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+.attempts { list-style: none; padding: 0; margin: .75rem 0; border-left: 3px solid var(--line); }
+.attempts li { padding: .35rem 0 .35rem .75rem; }
+.attempts li.current { border-left: 3px solid var(--accent); margin-left: -3px; }
+.verify-page input[type=file] { min-height: 44px; display: block; margin: .5rem 0; max-width: 100%; }
+@media print {
+  body * { visibility: hidden; }
+  .tr-sheet, .tr-sheet * { visibility: visible; }
+  .tr-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: 1px solid #000; }
+  .no-print { display: none !important; }
+}
+
+/* Long hashes, codes and URLs must never force horizontal scroll. */
+.page, .card, .report, .report * { min-width: 0; overflow-wrap: anywhere; }
+html, body { overflow-x: hidden; }

@@ -7,6 +7,7 @@ import Documents from './pages/Documents';
 import Inbox from './pages/Inbox';
 import Login from './pages/Login';
 import NewDocument from './pages/NewDocument';
+import Verify from './pages/Verify';
 
 interface Session {
   user: User;
@@ -30,7 +31,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    api<Session>('/me')
+    api<Session>('/me', { quiet: true })
       .then(setSession)
       .catch((e) => {
         if (!(e instanceof ApiError && e.status === 401)) console.warn(e);
@@ -43,6 +44,7 @@ export default function App() {
   if (!session) {
     return (
       <Routes>
+        <Route path="/verify/:code" element={<main id="main" className="page"><Verify /></main>} />
         <Route path="/login" element={<Login onLogin={(s) => setSession(s)} />} />
         <Route path="*" element={<Navigate to="/login" replace state={{ next: location.pathname }} />} />
       </Routes>
@@ -74,9 +76,15 @@ export default function App() {
           Simulated delivery mode: no document is transmitted to any external party.
         </div>
       )}
+      {!session.provider.simulated && (
+        <div className="real-banner" role="note">
+          Real delivery over HTTP to a FaxBridge receiving station. This is not a telephone fax carrier.
+        </div>
+      )}
       {!online && <div className="offline-banner" role="status">You are offline. Showing the last loaded data; actions are unavailable.</div>}
       <main id="main" className="page">
         <Routes>
+          <Route path="/verify/:code" element={<Verify />} />
           <Route path="/" element={<Navigate to="/inbox" replace />} />
           <Route path="/login" element={<Navigate to="/inbox" replace />} />
           <Route path="/inbox" element={<Inbox />} />
@@ -89,3 +97,5 @@ export default function App() {
     </SessionCtx.Provider>
   );
 }
+
+

@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import { randomBytes } from 'node:crypto';
 import { ZodError, z } from 'zod';
 import { appendAudit, transitionDocument, verifyDocument } from './audit.js';
 import { COOKIE_NAME, SESSION_TTL_MS, authenticate, login, logout, tokenFromRequest, type AuthUser } from './auth.js';
@@ -35,7 +36,7 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
 
   app.addHook('preHandler', async (req) => {
     const path = req.url.split('?')[0]!;
-    if (!path.startsWith('/api/') || OPEN_PATHS.has(path)) return;
+    if (!path.startsWith('/api/') || OPEN_PATHS.has(path) || path.startsWith('/api/verify/')) return;
     req.user = await authenticate(db, clock, req);
   });
 
@@ -81,9 +82,9 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
   const queueDelivery = async (q: Queryable, doc: Doc, actorId: string) => {
     const now = clock.now();
     await q.query(
-      `INSERT INTO deliveries (id, document_id, status, attempts, max_attempts, next_attempt_at, provider, simulated, created_at)
-       VALUES ($1,$2,'queued',0,$3,$4,$5,$6,$4)`,
-      [newId(), doc.id, config.maxAttempts, now, deps.provider.name, deps.provider.simulated],
+      `INSERT INTO deliveries (id, document_id, status, attempts, max_attempts, next_attempt_at, provider, simulated, created_at, verify_code)
+       VALUES ($1,$2,'queued',0,$3,$4,$5,$6,$4,$7)`,
+      [newId(), doc.id, config.maxAttempts, now, deps.provider.name, deps.provider.simulated, randomBytes(18).toString('base64url')],
     );
     await transitionDocument(q, clock, {
       orgId: doc.org_id, documentId: doc.id, from: ['APPROVED'], to: 'QUEUED', type: 'delivery.queued', actorId,
@@ -341,7 +342,12 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
       if (!del) throw new HttpError(404, 'No delivery receipt yet');
       return {
         simulated: del.simulated,
-        notice: del.simulated ? 'SIMULATED DELIVERY. No document was transmitted to any external party.' : undefined,
+        transport: del.simulated ? 'simulated' : del.provider,
+        notice: del.simulated
+          ? 'SIMULATED DELIVERY. No document was transmitted to any external party.'
+          : 'Delivered over HTTP to a FaxBridge receiving station. This is not a telephone fax transmission.',
+        verifyCode: del.verify_code,
+        ack: del.ack ?? null,
         documentId: doc.id, filename: doc.filename, sha256: doc.sha256,
         recipientName: doc.recipient_name, recipientAddress: doc.recipient_address,
         provider: del.provider, providerRef: del.provider_ref, attempts: del.attempts, deliveredAt: del.delivered_at,
@@ -359,6 +365,39 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
     return withDoc(req.user, id, {}, async (q) => verifyDocument(q, blobs, id));
   });
 
+  // ---------- public receipt verification (unauthenticated, rate limited) ----------
+  const hits = new Map<string, { n: number; reset: number }>();
+  const limited = (ip: string) => {
+    const now = Date.now();
+    const h = hits.get(ip);
+    if (!h || h.reset < now) { hits.set(ip, { n: 1, reset: now + 60_000 }); return false; }
+    return ++h.n > 30;
+  };
+  const loadReport = async (code: string) => {
+    if (!/^[\w-]{16,64}$/.test(code)) throw notFound();
+    const r = (await db.query(`SELECT d.sha256, d.size, v.simulated, v.provider, v.attempts, v.delivered_at, v.ack FROM deliveries v JOIN documents d ON d.id = v.document_id WHERE v.verify_code = $1 AND v.status = 'delivered'`, [code])).rows[0];
+    if (!r) throw notFound();
+    return r;
+  };
+  const reportJson = (r: any) => ({
+    sha256: r.sha256, size: r.size, deliveredAt: r.delivered_at, attempts: r.attempts, simulated: r.simulated,
+    transport: r.simulated ? 'simulated' : r.provider, receiverReceiptId: r.ack?.receiptId ?? null, receiverSignature: r.ack?.signature ?? null,
+    notice: r.simulated ? 'SIMULATED DELIVERY. No document was transmitted to any external party.' : 'Delivered over HTTP to a FaxBridge receiving station. This is not a telephone fax transmission.',
+  });
+  app.get('/api/verify/:code', async (req) => {
+    if (limited(req.ip)) throw new HttpError(429, 'Too many requests');
+    return reportJson(await loadReport((req.params as { code: string }).code));
+  });
+  app.post('/api/verify/:code', async (req) => {
+    if (limited(req.ip)) throw new HttpError(429, 'Too many requests');
+    const r = await loadReport((req.params as { code: string }).code);
+    const file = await req.file();
+    if (!file) throw new HttpError(400, 'A file is required');
+    const buf = await file.toBuffer();
+    const actual = sha256(buf);
+    return { ...reportJson(r), match: actual === r.sha256, checkedSha256: actual };
+  });
+
   // ---------- inbox ----------
   app.get('/api/inbox', async (req) => {
     const r = await db.query(
@@ -372,3 +411,4 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
 
   return app;
 }
+

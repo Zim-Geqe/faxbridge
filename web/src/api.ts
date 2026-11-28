@@ -9,7 +9,7 @@ export class ApiError extends Error {
 let onUnauthorized: () => void = () => {};
 export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn);
 
-export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function api<T = any>(path: string, init: RequestInit & { json?: unknown; quiet?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   let body = init.body;
   if (init.json !== undefined) {
@@ -25,7 +25,7 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
   const text = await res.text();
   const data = text ? safeJson(text) : {};
   if (!res.ok) {
-    if (res.status === 401 && path !== '/auth/login') onUnauthorized();
+    if (res.status === 401 && path !== '/auth/login' && !init.quiet) onUnauthorized();
     throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data);
   }
   return data as T;
@@ -105,3 +105,4 @@ export function useOnline() {
 }
 
 export interface User { id: string; name: string; email: string; role: 'sender' | 'approver' | 'admin' }
+

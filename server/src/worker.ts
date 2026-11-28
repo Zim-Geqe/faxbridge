@@ -135,7 +135,15 @@ export async function processOneDelivery(deps: Deps): Promise<boolean> {
     return true;
   }
 
-  const result = await provider.submit({
+  let content: Buffer | null = null;
+  try {
+    content = await deps.blobs.get(doc.blob_key);
+  } catch {
+    content = null;
+  }
+  const result = !content
+    ? ({ kind: 'transient', error: 'Stored file unavailable' } as const)
+    : await provider.submit({
     deliveryId: d.id,
     idempotencyKey: d.id,
     attempt: d.attempts,
@@ -143,6 +151,7 @@ export async function processOneDelivery(deps: Deps): Promise<boolean> {
     recipientAddress: doc.recipient_address,
     filename: doc.filename,
     documentSha256: doc.sha256,
+    content,
   });
 
   await db.tx(async (q) => {
@@ -155,7 +164,7 @@ export async function processOneDelivery(deps: Deps): Promise<boolean> {
 
     if (result.kind === 'accepted') {
       await finish('accepted');
-      await q.query(`UPDATE deliveries SET status = 'accepted', provider_ref = $2, last_error = NULL, locked_until = NULL, next_attempt_at = $3 WHERE id = $1`, [d.id, result.providerRef, addMs(t, config.ackPollMs)]);
+      await q.query(`UPDATE deliveries SET status = 'accepted', provider_ref = $2, last_error = NULL, locked_until = NULL, next_attempt_at = $3, ack = $4::jsonb WHERE id = $1`, [d.id, result.providerRef, addMs(t, config.ackPollMs), result.ack ? JSON.stringify(result.ack) : null]);
       await appendAudit(q, clock, { orgId: doc.org_id, documentId: doc.id, type: 'delivery.accepted', data: { attempt: d.attempts, providerRef: result.providerRef, simulated: d.simulated } });
       return;
     }
@@ -192,3 +201,4 @@ export async function runWorkerTick(deps: Deps): Promise<number> {
   while (await processOneDelivery(deps)) n++;
   return n;
 }
+

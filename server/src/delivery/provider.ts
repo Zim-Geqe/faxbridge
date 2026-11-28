@@ -6,10 +6,11 @@ export interface SubmitRequest {
   recipientAddress: string;
   filename: string;
   documentSha256: string;
+  content: Buffer;
 }
 
 export type SubmitResult =
-  | { kind: 'accepted'; providerRef: string }
+  | { kind: 'accepted'; providerRef: string; ack?: Record<string, unknown> }
   | { kind: 'transient'; error: string }
   | { kind: 'permanent'; error: string }
   | { kind: 'ambiguous'; error: string };
@@ -65,3 +66,4 @@ export class SimulatedProvider implements DeliveryProvider {
     return { state: 'delivered', detail: 'Simulated acknowledgement' };
   }
 }
+

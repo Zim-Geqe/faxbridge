@@ -12,12 +12,12 @@ beforeAll(async () => { ctx = await setup(); });
 afterAll(async () => { await ctx.close(); });
 
 const json = fc.letrec((tie) => ({
-  v: fc.oneof({ depthSize: 'small' }, fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.array(tie('v'), { maxLength: 3 }), fc.dictionary(fc.string({ maxLength: 6 }), tie('v'), { maxLength: 3 })),
+  v: fc.oneof({ depthSize: 'small' }, fc.string(), fc.integer(), fc.boolean(), fc.constant(null), fc.array(tie('v'), { maxLength: 3 }), fc.dictionary(fc.string({ maxLength: 6 }), tie('v'), { maxKeys: 3 })),
 })).v;
 
 describe('properties', () => {
   it('canonicalJson ignores key order and round-trips through JSON.parse', () => {
-    fc.assert(fc.property(fc.dictionary(fc.string({ maxLength: 6 }), json, { maxLength: 5 }), (o) => {
+    fc.assert(fc.property(fc.dictionary(fc.string({ maxLength: 6 }), json, { maxKeys: 5 }), (o) => {
       const reversed = Object.fromEntries(Object.entries(o).reverse());
       expect(canonicalJson(reversed)).toBe(canonicalJson(o));
       expect(canonicalJson(JSON.parse(canonicalJson(o)))).toBe(canonicalJson(o));
@@ -57,7 +57,7 @@ describe('properties', () => {
     const id = (await upload(ctx)).json().id as string;
     const org = 'o1';
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.record({ type: fc.constantFrom('a.x', 'b.y', 'c.z'), data: fc.dictionary(fc.string({ maxLength: 5 }), fc.oneof(fc.string({ maxLength: 8 }), fc.integer()), { maxLength: 3 }) }), { minLength: 1, maxLength: 5 }), fc.nat(), async (events, pick) => {
+      fc.asyncProperty(fc.array(fc.record({ type: fc.constantFrom('a.x', 'b.y', 'c.z'), data: fc.dictionary(fc.string({ maxLength: 5 }), fc.oneof(fc.string({ maxLength: 8 }), fc.integer()), { maxKeys: 3 }) }), { minLength: 1, maxLength: 5 }), fc.nat(), async (events, pick) => {
         for (const e of events) await ctx.db.tx((q) => appendAudit(q, ctx.clock, { orgId: org, documentId: id, type: e.type, actorId: 'sender', data: e.data }));
         expect((await verifyDocument(ctx.db, ctx.blobs, id)).ok).toBe(true);
         const rows = (await ctx.db.query('SELECT seq FROM audit_events WHERE document_id = $1 ORDER BY seq', [id])).rows;
@@ -71,3 +71,5 @@ describe('properties', () => {
     );
   });
 });
+
+

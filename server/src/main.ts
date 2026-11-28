@@ -4,9 +4,19 @@ import { FsBlobStore } from './blobs.js';
 import { systemClock } from './clock.js';
 import { createDb, migrate } from './db/index.js';
 import { defaultConfig, type Deps } from './deps.js';
-import { SimulatedProvider } from './delivery/provider.js';
+import { HttpReceiverProvider } from './delivery/http-provider.js';
+import { SimulatedProvider, type DeliveryProvider } from './delivery/provider.js';
 import { extractorFromEnv } from './extraction/index.js';
 import { runWorkerTick } from './worker.js';
+
+function providerFromEnv(): DeliveryProvider {
+  if (process.env.DELIVERY_PROVIDER === 'http-receiver') {
+    const { RECEIVER_URL: url, RECEIVER_SECRET: secret } = process.env;
+    if (!url || !secret) throw new Error('DELIVERY_PROVIDER=http-receiver needs RECEIVER_URL and RECEIVER_SECRET');
+    return new HttpReceiverProvider({ url, secret });
+  }
+  return new SimulatedProvider();
+}
 
 const db = await createDb();
 await migrate(db);
@@ -14,7 +24,7 @@ const deps: Deps = {
   db,
   blobs: new FsBlobStore(resolve(process.env.BLOB_DIR ?? 'data/blobs')),
   clock: systemClock,
-  provider: new SimulatedProvider(),
+  provider: providerFromEnv(),
   primaryExtractor: extractorFromEnv().primary,
   rng: Math.random,
   config: { ...defaultConfig, cookieSecure: process.env.NODE_ENV === 'production' },
@@ -36,3 +46,4 @@ setInterval(async () => {
     busy = false;
   }
 }, 1000);
+
