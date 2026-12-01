@@ -103,7 +103,8 @@ export default function App() {
 
       <header className="topbar">
         {/* Brand */}
-        <strong className="brand">FaxBridge</strong>
+        <span className="login-logo-mark" aria-hidden="true">▤</span>
+        <span className="login-logo-text">FaxBridge</span>
 
         {/* Nav links */}
         <nav
