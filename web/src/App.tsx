@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, api, setUnauthorizedHandler, useOnline, type User } from './api';
+import { ThemeToggle, useTheme } from './components/theme';
 import { Skeleton } from './components/ui';
 import DocumentDetail from './pages/DocumentDetail';
 import Documents from './pages/Documents';
@@ -8,37 +9,6 @@ import Inbox from './pages/Inbox';
 import Login from './pages/Login';
 import NewDocument from './pages/NewDocument';
 import Verify from './pages/Verify';
-
-// ── Theme ────────────────────────────────────────────────────────────────────
-type Theme = 'light' | 'dark';
-const STORAGE_KEY = 'fb-theme';
-
-function getInitialTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch { /* storage blocked */ }
-  return 'light'; // default
-}
-
-function applyTheme(theme: Theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  document.querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#1a1d20' : '#0f766e');
-}
-
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
-
-  // Apply on mount and whenever theme changes
-  useEffect(() => {
-    applyTheme(theme);
-    try { localStorage.setItem(STORAGE_KEY, theme); } catch { /* ignore */ }
-  }, [theme]);
-
-  const toggle = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
-  return [theme, toggle];
-}
 
 // ── Session context ──────────────────────────────────────────────────────────
 interface Session {

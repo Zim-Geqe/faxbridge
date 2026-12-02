@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, api } from '../api';
+import { ThemeToggle, useTheme } from '../components/theme';
 
 export default function Login({ onLogin }: { onLogin: (s: any) => void }) {
   const [email, setEmail] = useState('');
@@ -8,6 +9,7 @@ export default function Login({ onLogin }: { onLogin: (s: any) => void }) {
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [theme, toggleTheme] = useTheme();
   const navigate = useNavigate();
   const state = (useLocation().state ?? {}) as { next?: string; expired?: boolean };
 
@@ -29,6 +31,9 @@ export default function Login({ onLogin }: { onLogin: (s: any) => void }) {
   return (
     <main className="login">
       <section className="login-form-panel">
+        <div style={{ position: 'absolute', top: '1rem', right: '1rem' }}>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
         <div className="login-logo">
           <span className="login-logo-mark" aria-hidden="true">▤</span>
           <span className="login-logo-text">FaxBridge</span>
