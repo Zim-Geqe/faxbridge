@@ -97,7 +97,6 @@ html { overflow-x: hidden; }
 
 body {
   margin: 0;
-  padding-top: var(--topbar-h);
   background: var(--bg);
   color: var(--ink);
   font: 16px/1.5 var(--font);
@@ -300,8 +299,9 @@ code, .mono, .receipt { font-family: var(--font-mono); font-size: .875em; }
 /* ── Login ───────────────────────────────────────────────── */
 .login {
   display: flex;
-  min-height: 100dvh;
-  min-height: 100vh;
+  height: 100dvh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .login-form-panel {
@@ -316,6 +316,7 @@ code, .mono, .receipt { font-family: var(--font-mono); font-size: .875em; }
   box-shadow: var(--shadow-md);
   position: relative;
   z-index: 1;
+  overflow-y: auto;
 }
 
 .login-image-panel {
