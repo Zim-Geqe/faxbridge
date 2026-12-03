@@ -30,7 +30,26 @@ export default function DocumentDetail({ online }: { online: boolean }) {
 
   return (
     <>
-      <p><Link to="/documents">← Documents</Link></p>
+      <p className="back-link-wrap">
+        <Link to="/documents" className="back-link">
+          <svg
+            className="back-link__icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          Back to Documents
+        </Link>
+      </p>
       <div className="head">
         <div>
           <h1>{doc.filename}</h1>
