@@ -3,7 +3,9 @@ import { createDb, migrate } from './db/index.js';
 
 const db = await createDb();
 await migrate(db);
-const pw = await hashPassword('demo1234');
+if (process.env.NODE_ENV === 'production' && !process.env.SEED_PASSWORD) throw new Error('SEED_PASSWORD is required in production');
+const seedPassword = process.env.SEED_PASSWORD ?? 'demo1234';
+const pw = await hashPassword(seedPassword);
 await db.query(`INSERT INTO orgs (id, name) VALUES ('org-demo','Riverside Clinic (demo)') ON CONFLICT DO NOTHING`);
 const users = [
   ['u-sender', 'sender@demo.test', 'Sam Sender', 'sender'],
@@ -17,5 +19,6 @@ for (const [id, email, name, role] of users) {
     [id, email, name, role, pw],
   );
 }
-console.log('Seeded demo org. Log in with sender@demo.test / approver@demo.test / admin@demo.test, password demo1234');
+console.log(process.env.SEED_PASSWORD ? 'Seeded demo org (sender/approver/admin @demo.test) with the password from SEED_PASSWORD.' : 'Seeded demo org. Log in with sender@demo.test / approver@demo.test / admin@demo.test, password demo1234');
 await db.close();
+

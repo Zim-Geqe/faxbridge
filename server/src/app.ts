@@ -21,7 +21,8 @@ const OPEN_PATHS = new Set(['/api/auth/login', '/api/health']);
 
 export async function createApp(deps: Deps): Promise<FastifyInstance> {
   const { db, clock, blobs, config } = deps;
-  const app = Fastify({ logger: false });
+  // Behind nginx, which overwrites X-Forwarded-For with the real client address.
+  const app = Fastify({ logger: false, trustProxy: process.env.TRUST_PROXY === 'true' });
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: config.maxUploadBytes, files: 1, fields: 10 } });
 
@@ -411,4 +412,5 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
 
   return app;
 }
+
 

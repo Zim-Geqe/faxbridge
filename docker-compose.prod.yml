@@ -1,0 +1,82 @@
+# Production stack for the VPS. Used by deploy.sh; do not use docker-compose.yml (dev) on the server.
+# Isolated on purpose: own project name, own network and volumes, no Postgres host port,
+# and only 127.0.0.1 bindings so nginx is the single public entry point.
+name: faxbridge-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: faxbridge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: faxbridge
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faxbridge -d faxbridge"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: faxbridge:latest
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgres://faxbridge:${POSTGRES_PASSWORD}@postgres:5432/faxbridge
+      BLOB_DIR: /data/blobs
+      WEB_DIST: /app/web/dist
+      TRUST_PROXY: "true"
+      DELIVERY_PROVIDER: ${DELIVERY_PROVIDER:-http-receiver}
+      RECEIVER_URL: http://receiver:4000
+      RECEIVER_SECRET: ${RECEIVER_SECRET:?RECEIVER_SECRET is required}
+      SEED_PASSWORD: ${SEED_PASSWORD:?SEED_PASSWORD is required}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-4600}:3000"
+    volumes:
+      - blobs:/data/blobs
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # The "called machine". Not exposed publicly: it accepts documents from the app over the private network.
+  receiver:
+    image: faxbridge:latest
+    init: true
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "server/src/receiver-main.ts"]
+    environment:
+      NODE_ENV: production
+      RECEIVER_SECRET: ${RECEIVER_SECRET:?RECEIVER_SECRET is required}
+      RECEIVER_HOST: 0.0.0.0
+      RECEIVER_PORT: "4000"
+      RECEIVER_DIR: /data/received
+    ports:
+      - "127.0.0.1:${RECEIVER_PORT:-4601}:4000"
+    volumes:
+      - received:/data/received
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  pgdata:
+  blobs:
+  received:

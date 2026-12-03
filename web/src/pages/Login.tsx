@@ -42,7 +42,8 @@ export default function Login({ onLogin }: { onLogin: (s: any) => void }) {
         {error && <p role="alert" className="error">{error}</p>}
         <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <p className="muted small">Demo accounts (after <code>npm run seed</code>): sender@demo.test, approver@demo.test, admin@demo.test. Password: demo1234.</p>
+      {import.meta.env.DEV && <p className="muted small">Local dev accounts (after <code>npm run seed</code>): sender@demo.test, approver@demo.test, admin@demo.test. Password: demo1234.</p>}
     </main>
   );
 }
+

@@ -7,6 +7,7 @@ import { defaultConfig, type Deps } from './deps.js';
 import { HttpReceiverProvider } from './delivery/http-provider.js';
 import { SimulatedProvider, type DeliveryProvider } from './delivery/provider.js';
 import { extractorFromEnv } from './extraction/index.js';
+import { registerStatic } from './static.js';
 import { runWorkerTick } from './worker.js';
 
 function providerFromEnv(): DeliveryProvider {
@@ -30,6 +31,7 @@ const deps: Deps = {
   config: { ...defaultConfig, cookieSecure: process.env.NODE_ENV === 'production' },
 };
 const app = await createApp(deps);
+if (process.env.WEB_DIST) registerStatic(app, resolve(process.env.WEB_DIST));
 const port = Number(process.env.PORT ?? 3000);
 await app.listen({ port, host: process.env.HOST ?? '127.0.0.1' });
 console.log(`FaxBridge API on :${port} (delivery provider: ${deps.provider.name}, simulated=${deps.provider.simulated}, extractor: ${deps.primaryExtractor?.name ?? 'heuristic'})`);
@@ -46,4 +48,5 @@ setInterval(async () => {
     busy = false;
   }
 }, 1000);
+
 
