@@ -220,7 +220,7 @@ setup_ssl() {
     dns_ip="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)"
     if [ "${FORCE_SSL:-false}" != "true" ]; then
         if [ -z "$dns_ip" ]; then
-            warn "$DOMAIN does not resolve yet. Add an A record to ${server_ip:-this server's IP}, then re-run this script. Skipping SSL."
+            warn "$DOMAIN does not resolve yet. Add an A record pointing to ${server_ip:-the IP of this server}, then re-run this script. Skipping SSL."
             return
         fi
         if [ -n "$server_ip" ] && [ "$dns_ip" != "$server_ip" ]; then
