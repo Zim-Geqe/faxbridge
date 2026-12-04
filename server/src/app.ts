@@ -221,12 +221,15 @@ export async function createApp(deps: Deps): Promise<FastifyInstance> {
     const { id } = req.params as { id: string };
     const doc = await withDoc(req.user, id, {}, async (_q, d) => d);
     const buf = await blobs.get(doc.blob_key);
-    return reply
+    reply
       .header('content-type', doc.mime)
       .header('content-disposition', `inline; filename="${doc.filename.replace(/"/g, '')}"`)
-      .header('x-content-type-options', 'nosniff')
-      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-      .send(buf);
+      .header('x-content-type-options', 'nosniff');
+    // The type comes from the file's magic bytes, never from the client, so HTML can not be served as HTML.
+    // Text and images keep a locked-down policy. A CSP `sandbox` (or default-src 'none') stops Chrome's built-in
+    // PDF viewer from loading, so PDFs are served without a CSP and are displayed by the browser's own viewer.
+    if (doc.mime !== 'application/pdf') reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    return reply.send(buf);
   });
 
   // ---------- review ----------

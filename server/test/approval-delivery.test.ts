@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { processOneDelivery, runWorkerTick } from '../src/worker.js';
 import type { DeliveryProvider, SubmitRequest, SubmitResult } from '../src/delivery/provider.js';
-import { auth, getDoc, setup, toAwaitingApproval, type Ctx } from './helpers.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { auth, getDoc, setup, toAwaitingApproval, upload, type Ctx } from './helpers.js';
 
 let ctx: Ctx;
 beforeAll(async () => { ctx = await setup(); });
@@ -236,6 +238,23 @@ describe('R7 audit and integrity', () => {
     const r2 = (await ctx.app.inject({ method: 'POST', url: `/api/documents/${id2}/audit/verify`, headers: auth(ctx, 'sender') })).json();
     expect(r2.fileHashOk).toBe(false);
     expect(r2.ok).toBe(false);
+  });
+
+  it('serves PDFs without a CSP sandbox so the browser viewer works, but keeps text locked down', async () => {
+    const pdf = readFileSync(join(import.meta.dirname, '..', '..', 'samples', 'referral-letter.pdf'));
+    const pdfId = (await upload(ctx, 'sender', {}, pdf, 'letter.pdf')).json().id;
+    const txtId = (await upload(ctx)).json().id;
+    const p = await ctx.app.inject({ method: 'GET', url: `/api/documents/${pdfId}/file`, headers: auth(ctx, 'sender') });
+    expect(p.statusCode).toBe(200);
+    expect(p.headers['content-type']).toBe('application/pdf');
+    expect(p.headers['x-content-type-options']).toBe('nosniff');
+    expect(p.headers['content-security-policy']).toBeUndefined();
+    expect(p.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const t = await ctx.app.inject({ method: 'GET', url: `/api/documents/${txtId}/file`, headers: auth(ctx, 'sender') });
+    expect(t.headers['content-type']).toBe('text/plain');
+    expect(t.headers['content-security-policy']).toContain('sandbox');
+    // Unauthorised users still get nothing for a PDF.
+    expect((await ctx.app.inject({ method: 'GET', url: `/api/documents/${pdfId}/file`, headers: auth(ctx, 'other') })).statusCode).toBe(404);
   });
 
   it('serves the file only to authorised users, with safe headers', async () => {

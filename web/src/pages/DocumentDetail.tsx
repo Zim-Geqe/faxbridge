@@ -183,8 +183,24 @@ function Fields({ id, extraction, canEdit, online, onChanged, status }: any) {
 
 function Preview({ doc }: { doc: any }) {
   const src = `/api/documents/${doc.id}/file`;
-  if (doc.mime.startsWith('image/')) return <img className="preview" src={src} alt={`Preview of ${doc.filename}`} />;
-  return <iframe className="preview" src={src} title={`Preview of ${doc.filename}`} sandbox="" />;
+  const isPdf = doc.mime === 'application/pdf';
+  return (
+    <>
+      {doc.mime.startsWith('image/') ? (
+        <img className="preview" src={src} alt={`Preview of ${doc.filename}`} />
+      ) : isPdf ? (
+        // Chrome's PDF viewer does not run inside a sandboxed frame, so PDFs are framed without `sandbox`.
+        <iframe className="preview" src={src} title={`Preview of ${doc.filename}`} />
+      ) : (
+        <iframe className="preview" src={src} title={`Preview of ${doc.filename}`} sandbox="" />
+      )}
+      <p className="small">
+        <a className="btn" href={src} target="_blank" rel="noopener noreferrer">Open original in new tab</a>{' '}
+        <a className="btn" href={src} download={doc.filename}>Download</a>
+      </p>
+      {isPdf && <p className="muted small">If the preview is blank, your browser may not display PDFs inline. Use Open original or Download.</p>}
+    </>
+  );
 }
 
 function ApprovalPanel({ id, online, onDone }: { id: string; online: boolean; onDone: () => void }) {

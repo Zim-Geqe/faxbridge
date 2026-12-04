@@ -6,3 +6,4 @@
 - Never log document content, extracted values, tokens or passwords. Notification payloads (later) contain no document data.
 - Secrets only from environment variables; `.env` is git-ignored.
 - Audit events are append-only and hash-chained per document; verification recomputes the chain and the stored file hash.
+- Serving stored files: the type comes from magic bytes. Text and images are served with `Content-Security-Policy: default-src 'none'; sandbox`. PDFs are served without a CSP because a CSP sandbox stops Chrome's PDF viewer; they rely on `nosniff` and the browser's isolated PDF viewer. Always offer an open/download link as a fallback.
